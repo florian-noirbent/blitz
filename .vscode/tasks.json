@@ -1,0 +1,40 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "setup",
+      "type": "shell",
+      "command": ".\\.venv\\Scripts\\python.exe -m pip install --upgrade pip && .\\.venv\\Scripts\\python.exe -m pip install -r backend\\requirements-dev.txt"
+    },
+    {
+      "label": "validate",
+      "type": "shell",
+      "command": ".\\.venv\\Scripts\\python.exe -m ruff check backend && .\\.venv\\Scripts\\python.exe -m black --check backend && .\\.venv\\Scripts\\python.exe -m mypy --config-file backend\\pyproject.toml backend && .\\.venv\\Scripts\\python.exe -m pytest backend\\tests"
+    },
+    {
+      "label": "test",
+      "type": "shell",
+      "command": ".\\.venv\\Scripts\\python.exe -m pytest backend\\tests"
+    },
+    {
+      "label": "build",
+      "type": "shell",
+      "command": "docker compose build api"
+    },
+    {
+      "label": "up",
+      "type": "shell",
+      "command": "docker compose up --build"
+    },
+    {
+      "label": "down",
+      "type": "shell",
+      "command": "docker compose down"
+    },
+    {
+      "label": "backend-dev",
+      "type": "shell",
+      "command": ".\\.venv\\Scripts\\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8080 --reload"
+    }
+  ]
+}

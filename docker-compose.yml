@@ -1,0 +1,28 @@
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:latest
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-dbPath", "/data"]
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./assets/dynamodb:/data
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: blitz-api:local
+    working_dir: /workspace
+    command: uvicorn backend.app.main:app --host 0.0.0.0 --port 8080 --reload
+    environment:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      DYNAMODB_ENDPOINT_URL: http://dynamodb:8000/
+      DYNAMODB_REGION: us-east-1
+      DYNAMODB_TABLE_NAME: accounting-sample
+    volumes:
+      - .:/workspace
+    ports:
+      - "8080:8080"
+    depends_on:
+      - dynamodb
