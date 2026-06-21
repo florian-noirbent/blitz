@@ -11,6 +11,9 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "integration: tests that require the seeded DynamoDB Local instance",
+]
 
 [tool.mypy]
 python_version = "3.11"

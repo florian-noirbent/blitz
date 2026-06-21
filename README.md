@@ -19,6 +19,7 @@ This repository contains a backend-only scaffold for the Blitz take-home:
 1. Create and populate the venv:
 
 ```powershell
+py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
 ```
@@ -36,6 +37,21 @@ docker compose up --build
 - OpenAPI JSON: `http://127.0.0.1:8080/openapi.json`
 
 ## Validation
+
+Run the fast unit and API tests without Docker:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest backend\tests -m "not integration"
+```
+
+Run the live integration tests against the seeded DynamoDB Local instance:
+
+```powershell
+docker compose up -d dynamodb
+.\.venv\Scripts\python.exe -m pytest backend\tests -m integration
+```
+
+Run the complete validation suite:
 
 ```powershell
 .\.venv\Scripts\python.exe -m ruff check backend

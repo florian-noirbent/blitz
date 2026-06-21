@@ -26,7 +26,7 @@ def health() -> HealthResponse:
     responses={
         400: {
             "model": ErrorResponse,
-            "description": "The provided cursor could not be decoded.",
+            "description": "The provided cursor is malformed, invalid, or belongs to another user.",
         }
     },
     summary="List paginated accounting entries for one user",

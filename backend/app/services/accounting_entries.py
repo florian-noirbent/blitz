@@ -6,7 +6,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from boto3.dynamodb.conditions import Attr, Key
+from boto3.dynamodb.conditions import Key
 
 from ..config import settings
 from ..dynamodb import get_dynamodb_resource
@@ -47,34 +47,6 @@ class AccountingEntriesRepository:
             scan_kwargs["ExclusiveStartKey"] = last_key
         raise RuntimeError("No seed user ID could be discovered from the DynamoDB snapshot.")
 
-    def _fetch_items_for_user(self, user_id: str) -> list[dict[str, Any]]:
-        items: list[dict[str, Any]] = []
-        scan_kwargs: dict[str, Any] = {
-            "FilterExpression": Attr("user_id").eq(user_id) | Attr("userId").eq(user_id),
-        }
-        while True:
-            response = self._table.scan(**scan_kwargs)
-            items.extend(response.get("Items", []))
-            last_key = response.get("LastEvaluatedKey")
-            if last_key is None:
-                break
-            scan_kwargs["ExclusiveStartKey"] = last_key
-
-        if items:
-            return items
-
-        scan_kwargs = {}
-        while True:
-            response = self._table.scan(**scan_kwargs)
-            for item in response.get("Items", []):
-                if self._extract_user_id(item) == user_id:
-                    items.append(item)
-            last_key = response.get("LastEvaluatedKey")
-            if last_key is None:
-                break
-            scan_kwargs["ExclusiveStartKey"] = last_key
-        return items
-
     def _query_by_user_index(self, user_id: str, cursor: str | None) -> dict[str, Any]:
         query_kwargs: dict[str, Any] = {
             "IndexName": "gsi1-n-index",
@@ -82,16 +54,10 @@ class AccountingEntriesRepository:
             "Limit": settings.page_size,
             "ScanIndexForward": False,
         }
-        exclusive_start_key = self._decode_cursor(cursor)
+        exclusive_start_key = self._decode_cursor(cursor, user_id)
         if exclusive_start_key is not None:
             query_kwargs["ExclusiveStartKey"] = exclusive_start_key
-        response: dict[str, Any] = dict(self._table.query(**query_kwargs))
-        if response.get("Items"):
-            return response
-
-        items = self._fetch_items_for_user(user_id)
-        sorted_items = sorted(items, key=self._extract_created_at_epoch, reverse=True)
-        return {"Items": sorted_items[: settings.page_size]}
+        return dict(self._table.query(**query_kwargs))
 
     def _extract_user_id(self, item: dict[str, Any]) -> str | None:
         preferred_keys = ("user_id", "userId", "userID")
@@ -166,14 +132,35 @@ class AccountingEntriesRepository:
         encoded = json.dumps(payload).encode("utf-8")
         return base64.urlsafe_b64encode(encoded).decode("utf-8")
 
-    def _decode_cursor(self, cursor: str | None) -> dict[str, Any] | None:
+    def _decode_cursor(self, cursor: str | None, user_id: str) -> dict[str, Any] | None:
         if cursor is None:
             return None
         try:
             payload = json.loads(base64.urlsafe_b64decode(cursor.encode("utf-8")).decode("utf-8"))
         except Exception as error:
             raise ValueError("Invalid cursor.") from error
+
+        if not isinstance(payload, dict) or "last_evaluated_key" not in payload:
+            raise ValueError("Invalid cursor.")
+
         last_evaluated_key = payload.get("last_evaluated_key")
-        if last_evaluated_key is not None and not isinstance(last_evaluated_key, dict):
+        if not isinstance(last_evaluated_key, dict) or not last_evaluated_key:
+            raise ValueError("Invalid cursor.")
+
+        expected_keys = {"pk", "sk", "gsi1_n_pk", "gsi1_n_sk"}
+        if set(last_evaluated_key) != expected_keys:
+            raise ValueError("Invalid cursor.")
+
+        for key in ("pk", "sk", "gsi1_n_pk"):
+            value = last_evaluated_key.get(key)
+            if not isinstance(value, str) or not value:
+                raise ValueError("Invalid cursor.")
+
+        sort_key = last_evaluated_key.get("gsi1_n_sk")
+        if isinstance(sort_key, bool) or not isinstance(sort_key, int):
+            raise ValueError("Invalid cursor.")
+
+        expected_partition_key = f"accounting_entry:user:{user_id}"
+        if last_evaluated_key["gsi1_n_pk"] != expected_partition_key:
             raise ValueError("Invalid cursor.")
         return last_evaluated_key
