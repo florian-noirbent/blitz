@@ -36,6 +36,55 @@ docker compose up --build
 - Swagger UI: `http://127.0.0.1:8080/docs`
 - OpenAPI JSON: `http://127.0.0.1:8080/openapi.json`
 
+## Accounting Entries Endpoint
+
+Retrieve the 20 most recent accounting entries for a user:
+
+```text
+GET /api/users/{user_id}/accouting_entries
+```
+
+Example:
+
+```powershell
+curl.exe "http://127.0.0.1:8080/api/users/48hdcH8tHwYw6gbx3JCdOCftOXJ3/accouting_entries"
+```
+
+The response contains the entries in descending creation-date order and an opaque cursor for the
+next page:
+
+```json
+{
+  "items": [
+    {
+      "item": {
+        "id": "b0d5b44e-03d4-49b0-9ac2-3ab4c0bb47c9",
+        "user_id": "48hdcH8tHwYw6gbx3JCdOCftOXJ3",
+        "created_at": 1624738207,
+        "source": "game_prize_coins",
+        "coins": 1,
+        "coins_balance": 19973
+      },
+      "metadata": {
+        "user_id": "48hdcH8tHwYw6gbx3JCdOCftOXJ3",
+        "created_at_epoch": 1624738207.0
+      }
+    }
+  ],
+  "count": 20,
+  "page_size": 20,
+  "links": {
+    "next_cursor": "<opaque-cursor>"
+  }
+}
+```
+
+Pass `links.next_cursor` as the `cursor` query parameter to retrieve the next page:
+
+```powershell
+curl.exe "http://127.0.0.1:8080/api/users/48hdcH8tHwYw6gbx3JCdOCftOXJ3/accouting_entries?cursor=<opaque-cursor>"
+```
+
 ## Validation
 
 Run the fast unit and API tests without Docker:
